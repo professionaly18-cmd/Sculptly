@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sculptly – Image to 3D</title>
+<meta name="description" content="Turn any photo into a downloadable 3D model (GLB) with AI. Upload an image, generate, rotate it in 3D and download.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@3.5.0/dist/model-viewer.min.js"></script>
+<style>
+/* VOICE: a confident creative tool, studio-calm, one job done brilliantly
+   IDEA: a sculptor's turntable – the photo goes in on the left, the model spins on the stage
+   PICTURE: the live 3D stage, lit like a product studio, is the hero
+   COLOUR+TYPE: graphite studio, clay-orange accent, mint for success; Sora + Inter
+   LAYOUT: slim top bar, two-panel workspace (controls | stage), history strip, how-it-works, footer */
+:root{--bg:#121418;--panel:#1b1e24;--panel2:#23272f;--line:#2e333c;--ink:#eef0f3;--mut:#9aa3af;--acc:#ff7a45;--acc2:#ffb08c;--ok:#5ee0a8;--bad:#ff6b6b;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Sora,Inter,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1280px;margin:0 auto;padding:0 max(3vw,16px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 0}
+.logo{display:flex;align-items:center;gap:10px;font:800 21px Sora,sans-serif;letter-spacing:-.02em}
+.logo svg{width:32px;height:32px}
+.top nav{display:flex;gap:18px;flex-wrap:wrap}
+.top nav a{color:var(--mut);text-decoration:none;font-size:15px}.top nav a:hover{color:var(--ink)}
+.hero{padding:18px 0 22px}
+.hero h1{font-size:clamp(30px,4.4vw,48px);letter-spacing:-.03em;max-width:18ch}
+.hero p{color:var(--mut);margin:10px 0 0;max-width:60ch}
+</style>
+<header class="wrap top">
+  <div class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 29 9v14l-13 7L3 23V9z" fill="#ff7a45"/><path d="M16 2 29 9l-13 7L3 9z" fill="#ffb08c"/><path d="M16 16v14l13-7V9z" fill="#c9542a"/></svg>Sculptly</div>
+  <nav><a href="#studio">Studio</a><a href="#how">How it works</a><a href="#faq">FAQ</a></nav>
+</header>
+<section class="wrap hero">
+  <h1>Turn any picture into a ready-to-render Blender script</h1>
+  <p>Drop a photo of an object, character or product. AI builds the 3D model, and you get one Python file that recreates it in Blender with full textures, studio lights, camera and render settings. Run it and press F12.</p>
+</section>
+
+<style>
+.studio{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:18px;padding-bottom:18px}
+@media(max-width:860px){.studio{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px}
+.lab{font-size:13px;color:var(--mut);margin:0 0 6px;font-weight:600}
+.drop{position:relative;display:grid;place-items:center;aspect-ratio:1;border:2px dashed #3b414c;border-radius:14px;background:repeating-conic-gradient(#1f232a 0 25%,#191c22 0 50%) 0 0/22px 22px;cursor:pointer;overflow:hidden;transition:border-color .2s}
+.drop:hover,.drop.over{border-color:var(--acc)}
+.drop img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:10px}
+.drop .hint{text-align:center;padding:20px;color:var(--mut);font-size:15px}
+.drop .hint b{display:block;color:var(--ink);font-size:17px;margin:8px 0 2px}
+.drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.chip{flex:1;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);cursor:pointer;font-size:14px;padding:6px 10px}
+.chip:hover{border-color:#4a515d}
+.field{margin-top:16px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--bg);padding:4px;border-radius:12px;border:1px solid var(--line)}
+.seg button{min-height:44px;border:0;border-radius:9px;background:none;cursor:pointer;font-size:14px;line-height:1.2;color:var(--mut)}
+.seg button small{display:block;font-size:12px;opacity:.8}
+.seg button{position:relative;padding:14px 6px 8px}
+.tag{position:absolute;top:4px;right:6px;font:600 10px/1 Inter,sans-serif;font-style:normal;padding:3px 6px;border-radius:6px;background:#5ee0a822;color:var(--ok)}
+.tag.pro{background:#ff7a4526;color:var(--acc2)}
+select.in{appearance:auto}
+.seg button[aria-pressed=true]{background:var(--panel2);color:var(--ink);box-shadow:inset 0 0 0 1px #3d4450}
+.chk{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:15px;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--acc)}
+details{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+summary{cursor:pointer;color:var(--mut);font-size:14px}
+.in{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:8px 12px;font-size:16px}
+.note{font-size:13px;color:var(--mut);margin:6px 0 0}
+.note a{color:var(--acc2)}
+.go{width:100%;margin-top:18px;min-height:54px;border:0;border-radius:14px;background:linear-gradient(180deg,#ff8a5a,#f0612a);color:#fff;font:700 17px Sora,sans-serif;cursor:pointer;box-shadow:0 8px 24px -8px #ff7a4599;transition:transform .15s,opacity .2s}
+.gopy{margin-top:10px;background:linear-gradient(180deg,#f2902a,#d96f05);box-shadow:0 8px 24px -8px #e87d0d99}
+.go:hover{transform:translateY(-1px)}.go:disabled{opacity:.45;cursor:not-allowed;transform:none}
+</style>
+<main id="studio" class="wrap studio">
+  <section class="card" aria-label="Input">
+    <p class="lab">1 · Your image</p>
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept="image/png,image/jpeg,image/webp" aria-label="Upload image">
+      <div class="hint" id="hint"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#ff7a45" stroke-width="1.6" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg><b>Drop an image here</b>or click to browse · PNG, JPG, WEBP</div>
+      <img id="prev" alt="" hidden>
+    </label>
+    <div class="row"><button class="chip" id="paste" type="button">Paste from clipboard</button><button class="chip" id="clear" type="button">Clear</button></div>
+    <label class="chip glbin">Already have a .glb? Open it<input type="file" id="glbFile" accept=".glb,model/gltf-binary" hidden></label>
+    <p class="note">Best results: one object, centred, plain background, fully in frame.</p>
+
+    <div class="field"><p class="lab">2 · AI engine</p>
+      <div class="seg" id="eng">
+        <button type="button" data-e="hunyuan" aria-pressed="true"><i class="tag">Free</i>Hunyuan3D-2<small>Good · textured</small></button>
+        <button type="button" data-e="triposr" aria-pressed="false"><i class="tag">Free</i>TripoSR<small>Fast · draft</small></button>
+        <button type="button" data-e="meshy" aria-pressed="false"><i class="tag pro">Pro</i>Meshy 7.5<small>Best detail · PBR</small></button>
+        <button type="button" data-e="tripo" aria-pressed="false"><i class="tag pro">Pro</i>Tripo 3.1<small>Sharp · fast</small></button>
+      </div>
+      <label class="chk"><input type="checkbox" id="tex" checked> Add colour texture (slower)</label>
+      <label class="chk" id="rembgRow"><input type="checkbox" id="rembg" checked> Remove background automatically</label>
+      <div id="proBox" hidden>
+        <label class="chk"><input type="checkbox" id="pbr" checked> PBR materials (metal, roughness, normal maps)</label>
+        <div class="field" id="qRow"><p class="lab">Texture quality</p>
+          <select class="in" id="qual"><option value="standard">Standard</option><option value="detailed">Detailed (more credits)</option></select></div>
+        <div class="field"><p class="lab">Pro access code</p>
+          <input class="in" id="code" type="password" placeholder="Enter your code" autocomplete="off">
+          <p class="note">Pro engines use paid GPUs. Get a code from the site owner.</p></div>
+      </div>
+    </div>
+
+    <details>
+      <summary>Advanced settings</summary>
+      <div class="field"><p class="lab">Seed (same seed + image = same result)</p>
+        <input class="in" id="seed" type="number" inputmode="numeric" value="1234"></div>
+      <label class="chk"><input type="checkbox" id="rand"> Random seed each time</label>
+      <div class="field"><p class="lab">Hugging Face token (optional, more free GPU time)</p>
+        <input class="in" id="tok" type="password" placeholder="hf_..." autocomplete="off">
+        <p class="note">Free token from <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener">huggingface.co/settings/tokens</a> (Read access). Saved only in this browser.</p></div>
+      <div class="field"><p class="lab">Custom engine (Hugging Face Space id)</p>
+        <input class="in" id="custom" placeholder="e.g. tencent/Hunyuan3D-2">
+        <p class="note">Leave empty to use the engine chosen above.</p></div>
+    </details>
+
+    <button class="go gopy" id="goPy" disabled>Create Blender script</button>
+    <p class="note">AI builds the 3D model from your image, then you get one Blender .py file with full textures, lights, camera and render settings.</p>
+  </section>
+
+<style>
+.stage{position:relative;border-radius:18px;border:1px solid var(--line);overflow:hidden;min-height:560px;background:radial-gradient(120% 80% at 50% 0%,#2a2f39 0%,#16181d 60%,#0f1114 100%)}
+.stage.light{background:radial-gradient(120% 80% at 50% 0%,#ffffff 0%,#e9ecf1 70%,#d9dde4 100%)}
+model-viewer{position:absolute;inset:0;width:100%;height:100%;--poster-color:transparent;--progress-bar-color:#ff7a45}
+.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--mut);padding:30px;pointer-events:none}
+.empty svg{width:min(260px,60%);height:auto;margin:0 auto 8px;display:block}
+.empty h3{color:var(--ink);font-size:20px;margin-bottom:6px}
+.turn{animation:spin 9s linear infinite;transform-origin:130px 112px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.bar{position:absolute;left:12px;right:12px;bottom:12px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.tb{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid #ffffff22;background:#0d0f12cc;backdrop-filter:blur(8px);color:#eef0f3;cursor:pointer;font-size:14px;display:flex;align-items:center;gap:6px}
+.tb:hover{border-color:#ffffff55}.tb.pri{background:var(--acc);border-color:var(--acc);font-weight:600}
+.tb:disabled{opacity:.4;cursor:not-allowed}
+.exp{display:flex;align-items:center;gap:8px;padding:0 12px;border-radius:12px;background:#0d0f12cc;border:1px solid #ffffff22;color:#eef0f3;font-size:13px;min-height:44px}
+.exp input{width:90px;accent-color:var(--acc)}
+.busy{position:absolute;inset:0;display:grid;place-items:center;background:#0e1013e6;backdrop-filter:blur(4px);padding:24px}
+.box{width:min(420px,100%);text-align:center}
+.box h3{font-size:22px;margin-bottom:4px}
+.box .sub{color:var(--mut);font-size:15px;min-height:1.5em}
+.track{height:8px;border-radius:9px;background:#2a2e36;overflow:hidden;margin:18px 0 10px}
+.fill{height:100%;width:30%;border-radius:9px;background:linear-gradient(90deg,var(--acc),var(--acc2));animation:slide 1.4s ease-in-out infinite}
+.fill.det{animation:none;transition:width .6s}
+@keyframes slide{0%{transform:translateX(-100%)}100%{transform:translateX(340%)}}
+.steps{display:flex;justify-content:space-between;gap:6px;font-size:13px;color:var(--mut);margin-top:16px;flex-wrap:wrap}
+.steps span.on{color:var(--acc2)}.steps span.done{color:var(--ok)}
+.time{font-variant-numeric:tabular-nums;color:var(--mut);font-size:14px}
+.err{position:absolute;left:12px;right:12px;top:12px;background:#3a1717;border:1px solid #7a2c2c;color:#ffd6d6;border-radius:12px;padding:12px 14px;font-size:14px}
+.err b{color:#fff}
+.err button{float:right;background:none;border:0;color:#ffd6d6;cursor:pointer;font-size:18px;line-height:1}
+.meta{position:absolute;top:12px;left:12px;font-size:13px;color:var(--mut);background:#0d0f12aa;border-radius:10px;padding:6px 10px}
+@media(max-width:600px){.stage{min-height:420px}.exp{display:none}}
+.tb.blend{background:#e87d0d;border-color:#e87d0d;font-weight:600}
+.glbin{display:flex;align-items:center;justify-content:center;margin-top:8px;color:var(--mut)}
+.modal{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:#000b;padding:16px}
+.dlg{width:min(520px,100%);max-height:92vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px}
+.dlg h3{font-size:22px;margin-bottom:4px}
+.dlg .g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:480px){.dlg .g2{grid-template-columns:1fr}}
+.dlg ol{color:var(--mut);font-size:14px;padding-left:20px;margin:14px 0 0}
+.dlg .acts{display:flex;gap:10px;margin-top:18px}
+.dlg .acts .go{margin:0;flex:2}.dlg .acts .chip{flex:1;min-height:54px}
+.dlink{display:flex;align-items:center;justify-content:center;text-decoration:none;background:#e87d0d}
+#bmsg{font-size:14px;color:var(--acc2);min-height:1.4em;margin:10px 0 0}
+</style>
+  <section class="stage" id="stage" aria-label="3D viewer">
+    <model-viewer id="mv" camera-controls touch-action="pan-y" shadow-intensity="1" shadow-softness=".8" exposure="1" environment-image="neutral" interaction-prompt="none" auto-rotate auto-rotate-delay="0" rotation-per-second="24deg" hidden></model-viewer>
+    <div class="empty" id="empty">
+      <div>
+        <svg viewBox="0 0 260 200" aria-hidden="true">
+          <ellipse cx="130" cy="172" rx="96" ry="16" fill="#000" opacity=".35"/>
+          <ellipse cx="130" cy="160" rx="100" ry="20" fill="#2b3039"/><ellipse cx="130" cy="155" rx="100" ry="20" fill="#353b46"/>
+          <g class="turn"><path d="M130 60 172 84v48l-42 24-42-24V84z" fill="#c9542a"/><path d="M130 60 172 84l-42 24-42-24z" fill="#ffb08c"/><path d="M130 108v48l-42-24V84z" fill="#ff7a45"/></g>
+        </svg>
+        <h3>A preview of your model appears here</h3>
+        <p>Upload an image and press Create Blender script. You can rotate the preview before downloading.</p>
+      </div>
+    </div>
+    <div class="meta" id="meta" hidden></div>
+    <div class="bar" id="bar" hidden>
+      <button class="tb" id="rot" type="button">⟳ Auto-rotate</button>
+      <button class="tb" id="bg" type="button">◐ Background</button>
+      <label class="exp">Light <input id="expo" type="range" min="0.3" max="2.5" step="0.05" value="1"></label>
+      <button class="tb" id="shot" type="button">Screenshot</button>
+      <button class="tb blend" id="bpy" type="button">⬇ Blender script (.py)</button>
+    </div>
+    <div class="busy" id="busy" hidden>
+      <div class="box">
+        <h3 id="bt">Creating your model</h3>
+        <p class="sub" id="bs">Connecting to AI engine…</p>
+        <div class="track"><div class="fill" id="fill"></div></div>
+        <div class="time" id="bclock">0:00</div>
+        <div class="steps" id="steps"><span>Upload</span><span>Queue</span><span>Shape</span><span>Texture</span><span>Load</span></div>
+      </div>
+    </div>
+    <div class="err" id="err" hidden></div>
+  </section>
+</main>
+
+<div class="modal" id="bx" hidden role="dialog" aria-modal="true" aria-labelledby="bxh">
+  <div class="dlg">
+    <h3 id="bxh">Blender script</h3>
+    <p class="note">Creates one .py file with the full mesh, UVs, normals and every texture (colour, roughness/metal, normal, emission) built in. Running it in Blender builds a ready-to-render studio scene.</p>
+    <div class="field"><p class="lab">Scene</p>
+      <div class="seg" id="bScene"><button type="button" data-v="1" aria-pressed="true">Studio backdrop<small>Curved seamless wall</small></button><button type="button" data-v="0" aria-pressed="false">Transparent<small>Shadow only, PNG cut-out</small></button></div></div>
+    <div class="g2 field">
+      <div><p class="lab">Render quality</p><select class="in" id="bSamp"><option value="64">Preview · 64 samples</option><option value="256" selected>High · 256 samples</option><option value="1024">Ultra · 1024 samples</option></select></div>
+      <div><p class="lab">Resolution</p><select class="in" id="bRes"><option value="1920x1080">1920 × 1080 (HD)</option><option value="1080x1080">1080 × 1080 (Instagram)</option><option value="1080x1920">1080 × 1920 (Reels)</option><option value="3840x2160">3840 × 2160 (4K)</option></select></div>
+    </div>
+    <label class="chk"><input type="checkbox" id="bLight" checked> Studio lights (key, fill, rim + HDRI)</label>
+    <label class="chk"><input type="checkbox" id="bTurn" checked> 360° turntable animation (5 s)</label>
+    <label class="chk"><input type="checkbox" id="bGpu" checked> Use the GPU if available</label>
+    <label class="chk"><input type="checkbox" id="bClear" checked> Remove default cube, light and camera</label>
+    <p id="bmsg" aria-live="polite"></p>
+    <a id="blink" class="go dlink" hidden>⬇ Download Blender script</a>
+    <div class="acts"><button class="chip" id="bCancel" type="button">Cancel</button><button class="go" id="bMake" type="button">Create script</button></div>
+    <ol><li>Open Blender (3.6, 4.x or 5.x) and go to the <b>Scripting</b> tab.</li><li>Click <b>Open</b>, choose the .py file, then press <b>Run Script ▶</b> (Alt+P).</li><li>Press <b>F12</b> to render a still, or <b>Ctrl+F12</b> for the turntable video.</li></ol>
+  </div>
+</div>
+
+<style>
+.hist{padding:4px 0 30px}
+.hist h2{font-size:20px;margin-bottom:10px}
+.strip{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}
+.th{flex:none;scroll-snap-align:start;width:120px;border-radius:12px;border:1px solid var(--line);background:var(--panel);padding:6px;cursor:pointer;text-align:left;font-size:12px;color:var(--mut)}
+.th img{width:100%;aspect-ratio:1;object-fit:contain;border-radius:8px;background:#0e1013;display:block;margin-bottom:4px}
+.th.on{border-color:var(--acc)}
+.nohist{color:var(--mut);font-size:15px}
+</style>
+<section class="wrap hist" aria-label="History">
+  <h2>This session's models</h2>
+  <div class="strip" id="strip"><p class="nohist">Models you generate will be listed here so you can switch between them.</p></div>
+</section>
+
+<style>
+.how{background:var(--panel);border-block:1px solid var(--line);padding:clamp(28px,4vw,56px) 0}
+.how h2,.faq h2{font-size:clamp(26px,3vw,36px);margin-bottom:22px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+@media(max-width:760px){.g3{grid-template-columns:minmax(0,1fr)}}
+.st{background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:20px}
+.st .n{width:40px;height:40px;border-radius:12px;background:#ff7a4522;color:var(--acc);display:grid;place-items:center;font:800 18px Sora,sans-serif;margin-bottom:12px}
+.st h3{font-size:18px;margin-bottom:6px}.st p{color:var(--mut);margin:0;font-size:15px}
+.faq{padding:clamp(28px,4vw,56px) 0}
+.faq details{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 18px;margin:0 0 10px}
+.faq summary{color:var(--ink);font-weight:600;font-size:16px}
+.faq details p{color:var(--mut);margin:10px 0 0}
+footer{border-top:1px solid var(--line);padding:22px 0;color:var(--mut);font-size:14px}
+</style>
+<section class="how" id="how"><div class="wrap">
+  <h2>How it works</h2>
+  <div class="g3">
+    <div class="st"><div class="n">1</div><h3>Upload a photo</h3><p>Any clear image of a single object: a toy, shoe, chair, character drawing or product shot.</p></div>
+    <div class="st"><div class="n">2</div><h3>AI builds the 3D shape</h3><p>A diffusion model predicts the full 3D geometry, including the back side it never saw, then paints a texture on it.</p></div>
+    <div class="st"><div class="n">3</div><h3>Get the Blender script</h3><p>One .py file holds the mesh, every texture, lights, camera and render settings. In Blender: Scripting → Open → Run Script, then F12.</p></div>
+  </div>
+</div></section>
+
+<section class="wrap faq" id="faq">
+  <h2>FAQ</h2>
+  <details><summary>Is it free?</summary><p>Yes. Generation runs on free shared GPUs hosted on Hugging Face. During busy hours you may wait in a queue. Adding a free Hugging Face token under Advanced settings gives you more daily GPU time.</p></details>
+  <details><summary>What do the Pro engines add?</summary><p>Meshy 7.5 and Tripo 3.1 run on dedicated paid GPUs: no queue, sharper detail, cleaner textures and PBR materials (metal, roughness and normal maps) for realistic lighting in games and AR. They need a Pro access code.</p></details>
+  <details><summary>How long does it take?</summary><p>Usually 30–90 seconds for a textured model with Hunyuan3D-2, and about 10–20 seconds with TripoSR, plus any queue time.</p></details>
+  <details><summary>What file do I get?</summary><p>A Blender Python script (.py). Running it builds the textured model and a complete studio scene. From Blender you can then export OBJ, FBX, GLB or STL.</p></details>
+  <details><summary>It says GPU quota exceeded</summary><p>The free shared GPU has a daily limit per visitor. Add your Hugging Face token in Advanced settings, wait a while, or switch engine.</p></details>
+</section>
+<footer><div class="wrap">© <span id="yr"></span> Sculptly · Image-to-3D powered by open-source models (Tencent Hunyuan3D-2, Stability AI &amp; Tripo TripoSR) via Hugging Face Spaces.</div></footer>
+
+<script type="module">
+import { Client, handle_file } from "https://cdn.jsdelivr.net/npm/@gradio/client@1/+esm";
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+{
+/* ====== SET THIS after deploying worker.js to Cloudflare (no trailing slash) ====== */
+const PRO_API = "https://sculptly-pro.YOUR-NAME.workers.dev";
+const $ = id => document.getElementById(id);
+const PRO = { meshy: "Meshy 7.5", tripo: "Tripo 3.1" };
+const ENG = {
+  hunyuan: { space: "tencent/Hunyuan3D-2", tex: ["/generation_all", "/shape_generation"], shape: ["/shape_generation", "/generation_all"] },
+  triposr: { space: "stabilityai/TripoSR", pre: "/preprocess", tex: ["/generate"], shape: ["/generate"] }
+};
+let engine = "hunyuan", imgBlob = null, imgURL = null, cur = null, busy = false, timer = 0;
+const hist = [], clients = {};
+const store = { get(k){ try { return localStorage.getItem(k) } catch { return null } }, set(k,v){ try { localStorage.setItem(k,v) } catch {} } };
+$("tok").value = store.get("sc_tok") || "";
+$("yr").textContent = new Date().getFullYear();
+
+/* ---------- image input ---------- */
+async function setImage(file){
+  if (!file || !file.type.startsWith("image/")) return showErr("That file is not an image. Use PNG, JPG or WEBP.");
+  const bmp = await createImageBitmap(file);
+  const s = Math.min(1, 1024 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  imgBlob = await new Promise(r => c.toBlob(r, "image/png"));
+  if (imgURL) URL.revokeObjectURL(imgURL);
+  imgURL = URL.createObjectURL(imgBlob);
+  $("prev").src = imgURL; $("prev").hidden = false; $("hint").hidden = true;
+  $("goPy").disabled = busy; hideErr();
+}
+$("file").addEventListener("change", e => setImage(e.target.files[0]));
+const drop = $("drop");
+["dragenter","dragover"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add("over") }));
+["dragleave","drop"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove("over") }));
+drop.addEventListener("drop", e => setImage(e.dataTransfer.files[0]));
+window.addEventListener("paste", e => { const f = [...(e.clipboardData?.files || [])][0]; if (f) setImage(f) });
+$("paste").addEventListener("click", async () => {
+  try {
+    for (const item of await navigator.clipboard.read()) {
+      const t = item.types.find(x => x.startsWith("image/"));
+      if (t) return setImage(new File([await item.getType(t)], "paste", { type: t }));
+    }
+    showErr("No image found in your clipboard.");
+  } catch { showErr("Your browser blocked clipboard access. Press Ctrl+V (or long-press → Paste) on the page instead.") }
+});
+$("clear").addEventListener("click", () => { imgBlob = null; $("file").value = ""; $("prev").hidden = true; $("hint").hidden = false; $("goPy").disabled = true });
+
+/* ---------- options ---------- */
+$("eng").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  engine = b.dataset.e;
+  for (const x of $("eng").children) x.setAttribute("aria-pressed", x === b);
+  $("tex").disabled = engine === "triposr";
+  $("tex").parentElement.style.opacity = engine === "triposr" ? .5 : 1;
+  $("proBox").hidden = !PRO[engine];
+  $("rembgRow").hidden = !!PRO[engine];
+  $("qRow").hidden = engine !== "tripo";
+});
+$("tok").addEventListener("change", () => store.set("sc_tok", $("tok").value.trim()));
+$("code").value = store.get("sc_code") || "";
+$("code").addEventListener("change", () => store.set("sc_code", $("code").value.trim()));
+$("tex").addEventListener("change", () => { $("pbr").disabled = !$("tex").checked });
+
+/* ---------- Pro engines (via your worker) ---------- */
+function pct(p){ const f = $("fill"); if (p == null) { f.classList.remove("det"); f.style.width = "30%" } else { f.classList.add("det"); f.style.width = Math.max(3, p) + "%" } }
+async function proFetch(path, opts = {}){
+  if (PRO_API.includes("YOUR-NAME")) throw new Error("Pro engines are not set up yet. The site owner must add the Pro server address (PRO_API) in index.html.");
+  const r = await fetch(PRO_API + path, { ...opts, headers: { "Content-Type": "application/json", "X-Access-Code": $("code").value.trim(), ...(opts.headers || {}) } });
+  if (!r.ok) { let m = `Pro server error ${r.status}`; try { m = (await r.json()).error || m } catch {} throw new Error(m) }
+  return r;
+}
+async function blobToDataURL(b){ return new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(b) }) }
+async function runPro(prov, wantTex){
+  step(0, "Uploading image…");
+  const { id } = await (await proFetch(`/${prov}/create`, { method: "POST", body: JSON.stringify({ image: await blobToDataURL(imgBlob), texture: wantTex, pbr: $("pbr").checked, quality: $("qual").value }) })).json();
+  const t0 = Date.now();
+  for (;;) {
+    await new Promise(r => setTimeout(r, 3000));
+    const t = await (await proFetch(`/${prov}/task/${encodeURIComponent(id)}`)).json();
+    if (t.status === "failed") throw new Error(t.error || "Generation failed. Your credits are usually refunded for failed tasks.");
+    if (t.status === "queued") { step(1, "Waiting in the provider's queue…"); pct(null) }
+    else if (t.status === "running") { const p = t.progress || 0; step(p < 60 || !wantTex ? 2 : 3, `${p < 60 || !wantTex ? "Building shape" : "Painting texture"}… ${p}%`); pct(p) }
+    else if (t.status === "done") { step(4, "Downloading your model…"); pct(100); break }
+    if (Date.now() - t0 > 15 * 60 * 1000) throw new Error("This is taking too long. Please try again.");
+  }
+  return (await proFetch(`/${prov}/model/${encodeURIComponent(id)}`)).blob();
+}
+
+/* ---------- busy UI ---------- */
+const STEPS = ["Upload","Queue","Shape","Texture","Load"];
+function step(i, sub){
+  [...$("steps").children].forEach((s, k) => s.className = k < i ? "done" : k === i ? "on" : "");
+  if (sub) $("bs").textContent = sub;
+}
+function setBusy(on){
+  busy = on; $("busy").hidden = !on; $("goPy").disabled = on || !imgBlob;
+  $("goPy").textContent = on ? "Building 3D model…" : "Create Blender script";
+  clearInterval(timer); pct(null);
+  if (on){ const t0 = Date.now(); const tick = () => { const s = Math.floor((Date.now()-t0)/1000); $("bclock").textContent = `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}` }; tick(); timer = setInterval(tick, 1000) }
+}
+function showErr(msg){ $("err").innerHTML = ""; const x = document.createElement("button"); x.textContent = "×"; x.setAttribute("aria-label","Close"); x.onclick = hideErr; const b = document.createElement("b"); b.textContent = "Something went wrong. "; $("err").append(x, b, document.createTextNode(msg)); $("err").hidden = false }
+function hideErr(){ $("err").hidden = true }
+
+/* ---------- gradio helpers ---------- */
+async function getClient(space){
+  const tok = $("tok").value.trim();
+  const key = space + "|" + tok;
+  if (!clients[key]) clients[key] = Client.connect(space, tok ? { hf_token: tok } : {}).catch(e => { delete clients[key]; throw e });
+  return clients[key];
+}
+function buildArgs(params, ctx){
+  let used = false;
+  return params.map(p => {
+    const lab = `${p.label || ""} ${p.parameter_name || ""}`.toLowerCase();
+    const comp = (p.component || "").toLowerCase();
+    if (comp.includes("image") || comp === "file") {
+      if (!used && !/back|left|right|mv_|multi/.test(lab)) { used = true; return handle_file(ctx.image) }
+      return null;
+    }
+    if (/random/.test(lab)) return ctx.random;
+    if (/seed/.test(lab)) return ctx.seed;
+    if (/background|rembg/.test(lab)) return ctx.rembg;
+    if (/caption|prompt|text/.test(lab) && comp.includes("text")) return "";
+    if (p.parameter_has_default) return p.parameter_default;
+    if (p.example_input !== undefined && !(p.python_type?.type || "").includes("filepath")) return p.example_input;
+    const t = (p.python_type?.type || "").toLowerCase();
+    return t.includes("bool") ? false : t.includes("str") ? "" : null;
+  });
+}
+async function run(client, api, eps, ctx, onStatus){
+  const names = Object.keys(api.named_endpoints || {});
+  const ep = eps.find(e => names.includes(e)) || names.find(n => /generat|3d|mesh/.test(n));
+  if (!ep) throw new Error("This engine does not expose an image-to-3D endpoint right now.");
+  const args = buildArgs(api.named_endpoints[ep].parameters, ctx);
+  const job = client.submit(ep, args);
+  for await (const m of job) {
+    if (m.type === "status") {
+      if (m.stage === "error") throw new Error(m.message || "The AI engine returned an error.");
+      onStatus(m);
+    } else if (m.type === "data") return { ep, data: m.data };
+  }
+  throw new Error("The engine closed the connection without a result.");
+}
+function findFiles(v, out = []){
+  if (!v) return out;
+  if (Array.isArray(v)) v.forEach(x => findFiles(x, out));
+  else if (typeof v === "object") {
+    const name = String(v.orig_name || v.path || v.url || "");
+    if (v.url && /\.(glb|gltf|obj|ply)(\?|$)/i.test(name + " " + v.url)) out.push({ url: v.url, name });
+    else Object.values(v).forEach(x => typeof x === "object" && findFiles(x, out));
+  } else if (typeof v === "string" && /^https?:.*\.(glb|gltf)(\?|$)/i.test(v)) out.push({ url: v, name: v });
+  return out;
+}
+async function toBlob(url){
+  const tok = $("tok").value.trim();
+  const r = await fetch(url, tok ? { headers: { Authorization: "Bearer " + tok } } : {});
+  if (!r.ok) throw new Error("Could not download the generated model (" + r.status + ").");
+  return r.blob();
+}
+
+/* ---------- generate ---------- */
+async function generate(){
+  if (!imgBlob || busy) return null;
+  let out = null; const src = imgBlob;
+  hideErr(); setBusy(true); step(0, "Connecting to AI engine…");
+  const custom = PRO[engine] ? "" : $("custom").value.trim();
+  const cfg = custom ? { space: custom, tex: [], shape: [] } : ENG[engine];
+  const wantTex = $("tex").checked && engine !== "triposr";
+  if ($("rand").checked) $("seed").value = Math.floor(Math.random() * 1e6);
+  if (PRO[engine]) {
+    try {
+      const blob = await runPro(engine, wantTex);
+      const item = { id: Date.now(), url: URL.createObjectURL(blob), thumb: imgURL, eng: PRO[engine], seed: "–", size: blob.size, tex: wantTex, src };
+      imgURL = URL.createObjectURL(imgBlob);
+      hist.unshift(item); show(item); out = item;
+    } catch (e) {
+      const m = String(e?.message || e);
+      showErr(/failed to fetch|networkerror|load failed/i.test(m) ? "Could not reach the Pro server. Check PRO_API and ALLOWED_ORIGIN in your Cloudflare Worker." : m);
+    } finally { setBusy(false) }
+    return out;
+  }
+  const ctx = { image: imgBlob, seed: Number($("seed").value) || 0, random: false, rembg: $("rembg").checked };
+  const onStatus = m => {
+    if (m.stage === "pending" && m.position != null) step(1, `You are #${m.position + 1} in the queue${m.eta ? ` · about ${Math.ceil(m.eta)}s` : ""}`);
+    else if (m.stage === "pending") step(1, "Waiting for a free GPU…");
+    else if (m.stage === "generating" || m.stage === "streaming" || m.progress_data) step(wantTex ? 2 : 2, wantTex ? "Building shape and painting texture…" : "Building 3D shape…");
+  };
+  try {
+    const client = await getClient(cfg.space);
+    const api = await client.view_api();
+    step(1, "Uploading image…");
+    if (cfg.pre && api.named_endpoints?.[cfg.pre]) {
+      const pre = await run(client, api, [cfg.pre], ctx, onStatus);
+      const f = pre.data.flat(3).find(x => x && x.url);
+      if (f) ctx.image = await toBlob(f.url);
+    }
+    step(2, wantTex ? "Building shape and painting texture… (30–90s)" : "Building 3D shape…");
+    const res = await run(client, api, wantTex ? cfg.tex : cfg.shape, ctx, onStatus);
+    let files = findFiles(res.data);
+    const glbs = files.filter(f => /\.glb/i.test(f.name + f.url));
+    const pick = (wantTex && (glbs.find(f => /textur/i.test(f.name + f.url)) || glbs[glbs.length - 1])) || glbs[0] || files[0];
+    if (!pick) throw new Error("The engine finished but returned no 3D file. Try another image or engine.");
+    if (!/\.(glb|gltf)/i.test(pick.name + pick.url)) throw new Error("The engine returned a format the viewer can't show. Try the other engine.");
+    step(4, "Loading your model…");
+    const blob = await toBlob(pick.url);
+    const item = { id: Date.now(), url: URL.createObjectURL(blob), thumb: imgURL, eng: custom || (engine === "hunyuan" ? "Hunyuan3D-2" : "TripoSR"), seed: ctx.seed, size: blob.size, tex: wantTex, src };
+    imgURL = URL.createObjectURL(imgBlob); /* keep thumb alive for history */
+    hist.unshift(item); show(item); renderHist(); out = item;
+  } catch (e) {
+    const msg = String(e?.message || e);
+    let nice = msg;
+    if (/quota|ZeroGPU|exceeded/i.test(msg)) nice = "The free GPU quota is used up for now. Add a free Hugging Face token in Advanced settings, wait a bit, or switch engine.";
+    else if (/sleep|paused|not.*found|404|could not resolve|failed to fetch|connect/i.test(msg)) nice = "The AI engine is unavailable right now (it may be starting up or busy). Try again in a minute or switch engine. Details: " + msg;
+    showErr(nice);
+  } finally { setBusy(false) }
+  return out;
+}
+
+/* ---------- viewer ---------- */
+const mv = $("mv");
+function show(item){
+  cur = item;
+  mv.hidden = false; $("empty").hidden = true; $("bar").hidden = false;
+  mv.src = item.url;
+  $("meta").hidden = false;
+  $("meta").textContent = `${item.eng} · seed ${item.seed} · ${(item.size / 1048576).toFixed(1)} MB${item.tex ? " · textured" : ""}`;
+  renderHist();
+}
+mv.addEventListener("error", () => showErr("The 3D file could not be displayed. You can still download it."));
+$("rot").addEventListener("click", () => { mv.autoRotate = !mv.autoRotate; $("rot").style.opacity = mv.autoRotate ? 1 : .6 });
+$("bg").addEventListener("click", () => $("stage").classList.toggle("light"));
+$("expo").addEventListener("input", e => mv.exposure = e.target.value);
+function save(url, name){ const a = document.createElement("a"); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove() }
+$("shot").addEventListener("click", async () => { const b = await mv.toBlob({ mimeType: "image/png" }); const u = URL.createObjectURL(b); save(u, `sculptly-${cur?.id || "shot"}.png`); setTimeout(() => URL.revokeObjectURL(u), 4000) });
+
+function renderHist(){
+  const s = $("strip");
+  if (!hist.length) return;
+  s.innerHTML = "";
+  for (const h of hist) {
+    const b = document.createElement("button");
+    b.className = "th" + (cur === h ? " on" : ""); b.type = "button";
+    const im = document.createElement("img"); im.src = h.thumb; im.alt = "Source image";
+    b.append(im, document.createTextNode(`${h.eng} · ${new Date(h.id).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`));
+    b.onclick = () => show(h);
+    s.append(b);
+  }
+}
+
+/* ---------- open an existing GLB ---------- */
+$("glbFile").addEventListener("change", e => {
+  const f = e.target.files[0]; if (!f) return;
+  if (!/\.glb$/i.test(f.name)) return showErr("Please choose a .glb file.");
+  const thumb = imgURL || "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#23272f"/></svg>');
+  const item = { id: Date.now(), url: URL.createObjectURL(f), thumb, eng: f.name.replace(/\.glb$/i, "").slice(0, 24), seed: "–", size: f.size, tex: true };
+  hist.unshift(item); show(item); e.target.value = "";
+});
+
+/* ---------- Blender script export ---------- */
+const bx = $("bx");
+let bScene = "1";
+let fromImage = false;
+function openBx(img){
+  fromImage = img;
+  $("bxh").textContent = img ? "Image → Blender script" : "Blender script";
+  $("bmsg").textContent = img ? "Step 1: AI builds the 3D model from your image (about 30–90 s). Step 2: the script is written and downloaded." : (cur ? "" : "Generate a model or open a .glb first.");
+  $("blink").hidden = true; bx.hidden = false; $("bMake").focus();
+}
+$("bpy").addEventListener("click", () => openBx(false));
+$("goPy").addEventListener("click", () => { if (imgBlob && !busy) openBx(true) });
+$("bCancel").addEventListener("click", () => bx.hidden = true);
+bx.addEventListener("click", e => { if (e.target === bx) bx.hidden = true });
+document.addEventListener("keydown", e => { if (e.key === "Escape") bx.hidden = true });
+$("bScene").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; bScene = b.dataset.v; for (const x of $("bScene").children) x.setAttribute("aria-pressed", x === b) });
+
+const b64 = u8 => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s) };
+const pyStr = s => { const out = []; for (let i = 0; i < s.length; i += 8000) out.push('"' + s.slice(i, i + 8000) + '"'); return "(\n" + (out.join("\n") || '""') + "\n)" };
+const clean = (s, d) => (String(s || "").replace(/[^\w\- ]/g, "_").trim().slice(0, 40) || d);
+async function texPNG(tex){
+  const im = tex.image, w = im.width || im.naturalWidth, h = im.height || im.naturalHeight;
+  const k = Math.min(1, 4096 / Math.max(w, h));
+  const c = document.createElement("canvas"); c.width = Math.round(w * k); c.height = Math.round(h * k);
+  c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+  const bl = await new Promise(r => c.toBlob(r, "image/png"));
+  return new Uint8Array(await bl.arrayBuffer());
+}
+async function glbToBlender(blob, opt, name, say){
+  say("Reading 3D model…");
+  const loader = new GLTFLoader();
+  const dr = new DRACOLoader(); dr.setDecoderPath("https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/");
+  loader.setDRACOLoader(dr); loader.setMeshoptDecoder(MeshoptDecoder);
+  const gltf = await loader.parseAsync(await blob.arrayBuffer(), "");
+  const root = gltf.scene; root.updateMatrixWorld(true);
+  const B = {}, MATS = [], MESHES = [], matIdx = new Map(), texKey = new Map();
+  const tkey = async t => {
+    if (!t || !t.image) return null;
+    const k0 = t.source?.uuid || t.image;
+    if (texKey.has(k0)) return texKey.get(k0);
+    const k = "tex" + texKey.size; texKey.set(k0, k);
+    say(`Packing texture ${texKey.size}…`);
+    B[k] = b64(await texPNG(t)); return k;
+  };
+  const meshes = []; root.traverse(o => { if (o.isMesh && o.geometry?.attributes?.position) meshes.push(o) });
+  if (!meshes.length) throw new Error("This GLB has no mesh in it.");
+  let tris = 0; const v = new THREE.Vector3();
+  for (const [i, o] of meshes.entries()) {
+    say(`Converting mesh ${i + 1} of ${meshes.length}…`);
+    const g = o.geometry, P = g.attributes.position, n = P.count, m = o.matrixWorld;
+    const nm = new THREE.Matrix3().getNormalMatrix(m);
+    const pos = new Float32Array(n * 3);
+    for (let k = 0; k < n; k++) { v.fromBufferAttribute(P, k).applyMatrix4(m); pos[3*k] = v.x; pos[3*k+1] = v.y; pos[3*k+2] = v.z }
+    let nor = null, uv = null, col = null;
+    if (g.attributes.normal) { const N = g.attributes.normal; nor = new Float32Array(n * 3); for (let k = 0; k < n; k++) { v.fromBufferAttribute(N, k).applyMatrix3(nm).normalize(); nor[3*k] = v.x; nor[3*k+1] = v.y; nor[3*k+2] = v.z } }
+    if (g.attributes.uv) { const U = g.attributes.uv; uv = new Float32Array(n * 2); for (let k = 0; k < n; k++) { uv[2*k] = U.getX(k); uv[2*k+1] = U.getY(k) } }
+    if (g.attributes.color) { const C = g.attributes.color; col = new Float32Array(n * 4); for (let k = 0; k < n; k++) { col[4*k] = C.getX(k); col[4*k+1] = C.getY(k); col[4*k+2] = C.getZ(k); col[4*k+3] = C.itemSize > 3 ? C.getW(k) : 1 } }
+    let idx = g.index ? Uint32Array.from(g.index.array) : Uint32Array.from({ length: n }, (_, k) => k);
+    idx = idx.subarray(0, idx.length - (idx.length % 3)); tris += idx.length / 3;
+    const mat = Array.isArray(o.material) ? o.material[0] : o.material;
+    let mi = null;
+    if (mat) {
+      if (!matIdx.has(mat)) {
+        const em = mat.emissive ? [mat.emissive.r, mat.emissive.g, mat.emissive.b] : [0, 0, 0];
+        matIdx.set(mat, MATS.length);
+        MATS.push({ name: clean(mat.name, "Material_" + MATS.length), color: mat.color ? [mat.color.r, mat.color.g, mat.color.b] : [1, 1, 1],
+          metal: mat.metalness ?? 0, rough: mat.roughness ?? 0.5,
+          base: await tkey(mat.map), mr: await tkey(mat.roughnessMap || mat.metalnessMap), normal: await tkey(mat.normalMap),
+          nscale: mat.normalScale?.x ?? 1, emissive: Math.max(...em) > 0 ? await tkey(mat.emissiveMap) : null, emis: em,
+          alpha: !!(mat.transparent || mat.alphaTest > 0), double: mat.side === THREE.DoubleSide, vc: false });
+      }
+      mi = matIdx.get(mat);
+      if (col && !mat.map) MATS[mi].vc = true;
+    }
+    const p = "m" + i;
+    B[p + "_pos"] = b64(new Uint8Array(pos.buffer)); B[p + "_idx"] = b64(new Uint8Array(idx.buffer, idx.byteOffset, idx.byteLength));
+    if (nor) B[p + "_nor"] = b64(new Uint8Array(nor.buffer));
+    if (uv) B[p + "_uv"] = b64(new Uint8Array(uv.buffer));
+    if (col) B[p + "_col"] = b64(new Uint8Array(col.buffer));
+    MESHES.push({ name: clean(o.name, "Mesh_" + i), pos: p + "_pos", idx: p + "_idx", nor: nor ? p + "_nor" : null, uv: uv ? p + "_uv" : null, col: col ? p + "_col" : null, mat: mi });
+  }
+  say("Writing Python script…");
+  const meta = { uid: String(Date.now()), name: clean(name, "Sculptly") };
+  const head = `# ==========================================================
+# Sculptly -> Blender scene builder
+# Model: ${meta.name} | ${meshes.length} mesh(es) | ${tris.toLocaleString("en")} triangles | ${texKey.size} texture(s)
+# Works in Blender 3.6, 4.x and 5.x
+# HOW TO USE: Scripting tab -> Open -> choose this file -> Run Script (Alt+P)
+# Then F12 = render image, Ctrl+F12 = render turntable animation
+# ==========================================================
+import json
+OPT = json.loads(r'''${JSON.stringify(opt)}''')
+META = json.loads(r'''${JSON.stringify(meta)}''')
+MATS = json.loads(r'''${JSON.stringify(MATS)}''')
+MESHES = json.loads(r'''${JSON.stringify(MESHES)}''')
+B = {}
+`;
+  const data = Object.entries(B).map(([k, s]) => `B["${k}"] = ${pyStr(s)}`).join("\n");
+  return { blob: new Blob([head, data, "\n", PY], { type: "text/x-python" }), tris, tex: texKey.size };
+}
+
+$("bMake").addEventListener("click", async () => {
+  const say = t => $("bmsg").textContent = t;
+  if (fromImage && (!cur || cur.src !== imgBlob)) {
+    bx.hidden = true;
+    const item = await generate();
+    if (!item) return; /* error already shown on the stage */
+    bx.hidden = false;
+  }
+  if (!cur) return say("No model yet. Generate a model or use “Already have a .glb? Open it” first.");
+  $("bMake").disabled = true; $("bMake").textContent = "Working…"; $("blink").hidden = true;
+  await new Promise(r => setTimeout(r, 30)); /* let the message paint before heavy work */
+  try {
+    const [rx, ry] = $("bRes").value.split("x").map(Number);
+    const opt = { backdrop: bScene === "1", lights: $("bLight").checked, turntable: $("bTurn").checked, frames: 120, gpu: $("bGpu").checked, clear: $("bClear").checked, samples: Number($("bSamp").value), res: [rx, ry], size: 2.0 };
+    const blob = await (await fetch(cur.url)).blob();
+    const r = await glbToBlender(blob, opt, cur.eng + "_" + cur.id, say);
+    const u = URL.createObjectURL(r.blob), fn = `sculptly-${cur.id}-blender.py`;
+    const a = $("blink"); a.href = u; a.download = fn; a.hidden = false;
+    try { save(u, fn) } catch {}
+    say(`Done: ${r.tris.toLocaleString("en")} triangles, ${r.tex} texture(s), ${(r.blob.size / 1048576).toFixed(1)} MB. If the download didn't start, tap the button below.`);
+  } catch (e) { console.error(e); say("Could not create the script: " + (e?.message || e)) }
+  finally { $("bMake").disabled = false; $("bMake").textContent = "Create script" }
+});
+
+const PY = String.raw`
+# ---------------------------------------------------------- builder
+import bpy, base64, array, os, sys, math, tempfile
+from mathutils import Vector
+
+def _b(k):
+    return base64.b64decode(B[k])
+
+def _arr(k, code):
+    a = array.array(code)
+    a.frombytes(_b(k))
+    if sys.byteorder != "little":
+        a.byteswap()
+    return a
+
+TMP = os.path.join(tempfile.gettempdir(), "sculptly_" + META["uid"])
+os.makedirs(TMP, exist_ok=True)
+_imgs = {}
+
+def image(key, noncolor=False):
+    if not key:
+        return None
+    if key not in _imgs:
+        p = os.path.join(TMP, key + ".png")
+        with open(p, "wb") as fh:
+            fh.write(_b(key))
+        im = bpy.data.images.load(p)
+        im.name = META["name"] + "_" + key
+        try:
+            im.pack()
+        except Exception:
+            pass
+        _imgs[key] = im
+    im = _imgs[key]
+    if noncolor:
+        try:
+            im.colorspace_settings.name = "Non-Color"
+        except Exception:
+            pass
+    return im
+
+def sock(node, *names):
+    for n in names:
+        s = node.inputs.get(n)
+        if s is not None:
+            return s
+    return None
+
+def tex_node(N, key, loc, noncolor=False):
+    t = N.new("ShaderNodeTexImage")
+    t.image = image(key, noncolor)
+    t.location = loc
+    t.interpolation = "Cubic" if not noncolor else "Linear"
+    return t
+
+def make_material(md):
+    mat = bpy.data.materials.new(md["name"])
+    mat.use_nodes = True
+    nt = mat.node_tree
+    N, L = nt.nodes, nt.links
+    for n in list(N):
+        N.remove(n)
+    out = N.new("ShaderNodeOutputMaterial"); out.location = (500, 0)
+    bs = N.new("ShaderNodeBsdfPrincipled"); bs.location = (150, 0)
+    L.new(bs.outputs[0], out.inputs["Surface"])
+    c = md["color"]
+    bc = sock(bs, "Base Color")
+    if md.get("base"):
+        t = tex_node(N, md["base"], (-450, 300))
+        L.new(t.outputs["Color"], bc)
+        if md.get("alpha"):
+            a = sock(bs, "Alpha")
+            if a:
+                L.new(t.outputs["Alpha"], a)
+    elif md.get("vc"):
+        vc = N.new("ShaderNodeVertexColor"); vc.location = (-450, 300)
+        vc.layer_name = "Col"
+        L.new(vc.outputs["Color"], bc)
+    else:
+        bc.default_value = (c[0], c[1], c[2], 1.0)
+    met = sock(bs, "Metallic"); rou = sock(bs, "Roughness")
+    met.default_value = md["metal"]; rou.default_value = md["rough"]
+    if md.get("mr"):
+        t = tex_node(N, md["mr"], (-750, -60), True)
+        try:
+            sep = N.new("ShaderNodeSeparateColor")
+        except Exception:
+            sep = N.new("ShaderNodeSeparateRGB")
+        sep.location = (-450, -60)
+        L.new(t.outputs["Color"], sep.inputs[0])
+        for i, target, fac in ((1, rou, md["rough"]), (2, met, md["metal"])):
+            m = N.new("ShaderNodeMath"); m.operation = "MULTIPLY"
+            m.inputs[1].default_value = fac
+            m.location = (-200, -60 - 130 * i)
+            L.new(sep.outputs[i], m.inputs[0]); L.new(m.outputs[0], target)
+    if md.get("normal"):
+        t = tex_node(N, md["normal"], (-750, -450), True)
+        nm = N.new("ShaderNodeNormalMap"); nm.location = (-300, -450)
+        nm.inputs["Strength"].default_value = md.get("nscale", 1.0)
+        L.new(t.outputs["Color"], nm.inputs["Color"])
+        L.new(nm.outputs["Normal"], sock(bs, "Normal"))
+    em = md.get("emis") or [0, 0, 0]
+    if max(em) > 0:
+        ec = sock(bs, "Emission Color", "Emission"); es = sock(bs, "Emission Strength")
+        if md.get("emissive"):
+            t = tex_node(N, md["emissive"], (-450, -750))
+            L.new(t.outputs["Color"], ec)
+        else:
+            ec.default_value = (em[0], em[1], em[2], 1.0)
+        if es:
+            es.default_value = 1.0
+    if md.get("alpha"):
+        for attr, val in (("blend_method", "HASHED"), ("surface_render_method", "DITHERED")):
+            try:
+                setattr(mat, attr, val)
+            except Exception:
+                pass
+    mat.use_backface_culling = not md.get("double", True)
+    return mat
+
+def make_mesh(m):
+    pos = _arr(m["pos"], "f"); idx = _arr(m["idx"], "I")
+    me = bpy.data.meshes.new(m["name"])
+    me.from_pydata(list(zip(pos[0::3], pos[1::3], pos[2::3])), [], list(zip(idx[0::3], idx[1::3], idx[2::3])))
+    if m.get("uv"):
+        uv = _arr(m["uv"], "f")
+        lay = me.uv_layers.new(name="UVMap")
+        flat = array.array("f", bytes(len(idx) * 8))
+        for k, vi in enumerate(idx):
+            flat[2 * k] = uv[2 * vi]
+            flat[2 * k + 1] = 1.0 - uv[2 * vi + 1]
+        lay.data.foreach_set("uv", flat)
+    if m.get("col"):
+        try:
+            ca = me.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
+            ca.data.foreach_set("color", _arr(m["col"], "f"))
+        except Exception as e:
+            print("Vertex colours skipped:", e)
+    me.validate(clean_customdata=False)
+    me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
+    if m.get("nor"):
+        n = _arr(m["nor"], "f")
+        try:
+            if hasattr(me, "use_auto_smooth"):
+                me.use_auto_smooth = True
+            me.normals_split_custom_set_from_vertices(list(zip(n[0::3], n[1::3], n[2::3])))
+        except Exception as e:
+            print("Custom normals skipped:", e)
+    me.update()
+    return me
+
+def link(col, ob):
+    col.objects.link(ob)
+    return ob
+
+def track(ob, target):
+    c = ob.constraints.new("TRACK_TO")
+    c.target = target; c.track_axis = "TRACK_NEGATIVE_Z"; c.up_axis = "UP_Y"
+
+def build():
+    sc = bpy.context.scene
+    if OPT["clear"]:
+        for o in list(sc.objects):
+            if o.name.split(".")[0] in ("Cube", "Light", "Camera") or o.name.startswith("Sculptly"):
+                bpy.data.objects.remove(o, do_unlink=True)
+    col = bpy.data.collections.new("Sculptly " + META["name"])
+    sc.collection.children.link(col)
+    root = link(col, bpy.data.objects.new("Sculptly_Turntable", None))
+    holder = link(col, bpy.data.objects.new("Sculptly_Model", None))
+    holder.parent = root
+    holder.rotation_euler = (math.radians(90), 0, 0)   # glTF Y-up -> Blender Z-up
+    mats = [make_material(md) for md in MATS]
+    objs = []
+    for m in MESHES:
+        me = make_mesh(m)
+        if m["mat"] is not None:
+            me.materials.append(mats[m["mat"]])
+        ob = link(col, bpy.data.objects.new(m["name"], me))
+        ob.parent = holder
+        objs.append(ob)
+        print("Built", m["name"], len(me.polygons), "faces")
+
+    def bounds():
+        bpy.context.view_layer.update()
+        lo = [1e18] * 3; hi = [-1e18] * 3
+        for ob in objs:
+            for c in ob.bound_box:
+                w = ob.matrix_world @ Vector(c)
+                for a in range(3):
+                    lo[a] = min(lo[a], w[a]); hi[a] = max(hi[a], w[a])
+        return Vector(lo), Vector(hi)
+
+    lo, hi = bounds()
+    size = max(hi - lo)
+    s = OPT["size"] / size if size > 0 else 1.0
+    holder.scale = (s, s, s)
+    lo, hi = bounds()
+    c = (lo + hi) / 2
+    holder.location = (-c.x, -c.y, -lo.z)
+    lo, hi = bounds()
+    d = hi - lo
+    H = max(d.x, d.y, d.z)
+    aim = link(col, bpy.data.objects.new("Sculptly_Aim", None))
+    aim.location = (0, 0, d.z * 0.45)
+
+    # ---- floor / backdrop
+    fm = bpy.data.materials.new("Sculptly_Backdrop"); fm.use_nodes = True
+    fb = fm.node_tree.nodes.get("Principled BSDF")
+    if OPT["backdrop"]:
+        prof = [(-8 * H, 0.0)]
+        for i in range(17):
+            t = math.radians(-90 + 90 * i / 16)
+            prof.append((2.5 * H + 2 * H * math.cos(t), 2 * H + 2 * H * math.sin(t)))
+        prof.append((4.5 * H, 8 * H))
+        verts, faces = [], []
+        for i, (y, z) in enumerate(prof):
+            verts += [(-9 * H, y, z), (9 * H, y, z)]
+            if i:
+                faces.append((2 * i - 2, 2 * i - 1, 2 * i + 1, 2 * i))
+        me = bpy.data.meshes.new("Sculptly_Backdrop")
+        me.from_pydata(verts, [], faces)
+        me.polygons.foreach_set("use_smooth", [True] * len(me.polygons)); me.update()
+        if fb:
+            fb.inputs["Base Color"].default_value = (0.62, 0.64, 0.68, 1)
+            fb.inputs["Roughness"].default_value = 0.55
+    else:
+        me = bpy.data.meshes.new("Sculptly_Backdrop")
+        me.from_pydata([(-10 * H, -10 * H, 0), (10 * H, -10 * H, 0), (10 * H, 10 * H, 0), (-10 * H, 10 * H, 0)], [], [(0, 1, 2, 3)])
+        me.update()
+    me.materials.append(fm)
+    floor = link(col, bpy.data.objects.new("Sculptly_Backdrop", me))
+    if not OPT["backdrop"]:
+        try:
+            floor.is_shadow_catcher = True
+        except Exception:
+            pass
+
+    # ---- lights + world
+    if OPT["lights"]:
+        def area(name, loc, power, size, color):
+            ld = bpy.data.lights.new(name, "AREA")
+            ld.energy = power * H * H; ld.size = size * H; ld.color = color
+            ob = link(col, bpy.data.objects.new(name, ld)); ob.location = loc
+            track(ob, aim)
+        area("Sculptly_Key", (-1.6 * H, -2.0 * H, 1.9 * H), 260, 1.2, (1.0, 0.96, 0.92))
+        area("Sculptly_Fill", (2.2 * H, -1.6 * H, 1.0 * H), 90, 1.8, (0.9, 0.95, 1.0))
+        area("Sculptly_Rim", (1.0 * H, 2.0 * H, 2.2 * H), 220, 0.9, (1.0, 1.0, 1.0))
+    w = sc.world or bpy.data.worlds.new("World")
+    sc.world = w; w.use_nodes = True
+    N = w.node_tree.nodes
+    bg = N.get("Background") or N.new("ShaderNodeBackground")
+    outn = N.get("World Output") or N.new("ShaderNodeOutputWorld")
+    w.node_tree.links.new(bg.outputs[0], outn.inputs["Surface"])
+    try:
+        f = os.path.join(bpy.utils.system_resource("DATAFILES", path="studiolights/world"), "interior.exr")
+        if os.path.exists(f):
+            env = N.new("ShaderNodeTexEnvironment")
+            env.image = bpy.data.images.load(f, check_existing=True)
+            w.node_tree.links.new(env.outputs["Color"], bg.inputs["Color"])
+    except Exception as e:
+        print("HDRI skipped:", e)
+    bg.inputs["Strength"].default_value = 0.45 if OPT["lights"] else 1.0
+
+    # ---- camera
+    cd = bpy.data.cameras.new("Sculptly_Camera")
+    cd.lens = 70
+    cam = link(col, bpy.data.objects.new("Sculptly_Camera", cd))
+    rx, ry = OPT["res"]
+    fov = 2 * math.atan(18 / cd.lens) * min(1.0, rx / ry)
+    dist = (H * 0.62) / math.tan(fov / 2) * 1.12
+    az, el = math.radians(28), math.radians(14)
+    cam.location = (dist * math.cos(el) * math.sin(az), -dist * math.cos(el) * math.cos(az), aim.location.z + dist * math.sin(el))
+    cd.clip_end = dist * 40
+    track(cam, aim)
+    sc.camera = cam
+
+    # ---- render settings
+    sc.render.engine = "CYCLES"
+    sc.cycles.samples = OPT["samples"]
+    sc.cycles.use_denoising = True
+    try:
+        sc.cycles.use_adaptive_sampling = True
+    except Exception:
+        pass
+    sc.render.resolution_x, sc.render.resolution_y = rx, ry
+    sc.render.resolution_percentage = 100
+    sc.render.film_transparent = not OPT["backdrop"]
+    for vt in ("AgX", "Filmic"):
+        try:
+            sc.view_settings.view_transform = vt
+            break
+        except Exception:
+            pass
+    for lk in ("AgX - Medium High Contrast", "Medium High Contrast"):
+        try:
+            sc.view_settings.look = lk
+            break
+        except Exception:
+            pass
+    if OPT["gpu"]:
+        try:
+            pr = bpy.context.preferences.addons["cycles"].preferences
+            for t in ("OPTIX", "CUDA", "HIP", "METAL", "ONEAPI"):
+                try:
+                    pr.compute_device_type = t
+                except Exception:
+                    continue
+                pr.get_devices()
+                if any(dv.type == t for dv in pr.devices):
+                    for dv in pr.devices:
+                        dv.use = True
+                    sc.cycles.device = "GPU"
+                    print("GPU rendering with", t)
+                    break
+        except Exception as e:
+            print("GPU setup skipped:", e)
+
+    # ---- turntable
+    if OPT["turntable"]:
+        ed = bpy.context.preferences.edit
+        old = ed.keyframe_new_interpolation_type
+        ed.keyframe_new_interpolation_type = "LINEAR"
+        fr = OPT["frames"]
+        sc.frame_start, sc.frame_end = 1, fr
+        root.rotation_euler = (0, 0, 0); root.keyframe_insert("rotation_euler", index=2, frame=1)
+        root.rotation_euler = (0, 0, 2 * math.pi); root.keyframe_insert("rotation_euler", index=2, frame=fr + 1)
+        ed.keyframe_new_interpolation_type = old
+        sc.frame_set(1)
+        try:
+            sc.render.image_settings.file_format = "FFMPEG"
+            sc.render.ffmpeg.format = "MPEG4"
+            sc.render.ffmpeg.codec = "H264"
+            sc.render.ffmpeg.constant_rate_factor = "HIGH"
+            sc.render.filepath = "//sculptly_turntable_"
+        except Exception:
+            sc.render.image_settings.file_format = "PNG"
+
+    # ---- viewport: show textures
+    try:
+        for win in bpy.context.window_manager.windows:
+            for a in win.screen.areas:
+                if a.type == "VIEW_3D":
+                    for sp in a.spaces:
+                        if sp.type == "VIEW_3D":
+                            sp.shading.type = "MATERIAL"
+    except Exception:
+        pass
+    print("Sculptly scene ready. Press F12 to render, Ctrl+F12 for the turntable.")
+
+build()
+`;
+}
+</script>
+</body>
+</html>
